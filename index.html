@@ -50,28 +50,54 @@ function stationCoords(s){
  const p=places.find(x=>text.includes(x[0]));return p?[p[1],p[2]]:null;
 }
 function renderStations(data){
- const arr=Array.isArray(data)?data:(data.data||data.estaciones||data.stations||data.resultados||[]);
- stationsLayer.clearLayers();stationMarkers=[];let html='';
- arr.forEach(s=>{
-  const name=value(s,['nombre','name','estacion','station','estacion_nombre'])||'Estación DMH';
-  const city=value(s,['localidad','ciudad','municipio','city'])||'';
-  const dept=value(s,['departamento','department'])||'';
-  const temp=value(s,['temperatura','temp','temperature','TEMP','t2m']);
-  const hum=value(s,['humedad','humidity','RH','hr']);
-  const rain=value(s,['precipitacion','precipitation','lluvia','rain']);
-  const wind=value(s,['velocidad_viento','viento_velocidad','wind_speed','velocidad']);
-  const pos=stationCoords(s);
-  if(pos){
-   const marker=L.circleMarker(pos,{radius:6,color:'#07111d',weight:2,fillColor:'#50d9e8',fillOpacity:.95}).bindPopup('<b>'+name+'</b><br>'+city+' '+dept+'<br>Temperatura: '+(temp??'S/D')+'<br>Humedad: '+(hum??'S/D')+'<br>Precipitación: '+(rain??'S/D')+'<br>Viento: '+(wind??'S/D'));
+ const records=data&&data.estaciones?Object.values(data.estaciones):(Array.isArray(data)?data:[]);
+ stationsLayer.clearLayers();stationMarkers=[];let html='';let fresh=0,withRain=0;
+ records.forEach(s=>{
+  const m=s.metadatos||s.metadata||s;
+  const o=s.ultima_observacion||s.last_observation||{};
+  const name=m.nombre||m.name||'Estación DMH';
+  const city=m.ciudad||m.city||'',dept=m.departamento||m.department||'';
+  const lat=Number(m.latitud??m.latitude),lon=Number(m.longitud??m.longitude);
+  const temp=o.temperatura_aire?.valor??o.temperature??null;
+  const hum=o.humedad_relativa?.valor??o.humidity??null;
+  const rain=o.precipitacion?.valor??o.precipitation??null;
+  const wind=o.velocidad_viento?.valor??o.wind_speed??null;
+  const dir=o.direccion_viento?.texto??o.wind_direction_text??'';
+  const stamp=o.fecha?.local||o.fecha?.utc||'Hora no informada';
+  const state=m.estado_transmision?.etiqueta||m.estado_transmision?.estado||'Estado sin informar';
+  const hasCoords=Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180;
+  const isFresh=String(state).toLowerCase().includes('actualizado');
+  if(isFresh)fresh++;
+  if(rain!==null)withRain++;
+  if(hasCoords){
+   const color=isFresh?'#53d69a':'#f0b85b';
+   const marker=L.circleMarker([lat,lon],{radius:7,color:'#07111d',weight:2,fillColor:color,fillOpacity:.95});
+   marker.bindPopup('<b>'+name+'</b><br>'+city+(dept?' · '+dept:'')+'<hr>Temperatura: '+(temp??'S/D')+' °C<br>Humedad: '+(hum??'S/D')+' %<br>Precipitación: '+(rain??'S/D')+' mm<br>Viento: '+(wind??'S/D')+' m/s '+dir+'<br>Observación: '+stamp+'<br>Transmisión: '+state);
    marker.addTo(stationsLayer);stationMarkers.push(marker);
   }
-  if(html.split('class="station"').length<9)html+='<div class="station"><strong>'+name+'</strong>'+city+(dept?' · '+dept:'')+'<br>Temp: '+(temp??'S/D')+' · HR: '+(hum??'S/D')+' · Lluvia: '+(rain??'S/D')+'</div>';
+  if(html.split('class="station"').length<11)html+='<div class="station"><strong>'+name+' · '+(temp===null?'S/D':temp+' °C')+'</strong>'+city+(dept?' · '+dept:'')+'<br>HR '+(hum??'S/D')+'% · Lluvia '+(rain??'S/D')+' mm · Viento '+(wind??'S/D')+' m/s<br><span class="small">'+stamp+' · '+state+'</span></div>';
  });
- $('stationCount').textContent=arr.length||'0';$('stationStatus').textContent=stationMarkers.length+' ubicaciones graficadas';$('stationList').innerHTML=html||'El feed respondió sin estaciones reconocibles.';
- $('systemStatus').textContent=arr.length?'DMH CONECTADA':'DMH SIN DATOS';$('liveDot').style.background=arr.length?'#62d69a':'#f4bd62';
+ $('stationCount').textContent=records.length||'0';
+ $('stationStatus').textContent=fresh+' actualizadas · '+stationMarkers.length+' ubicadas';
+ $('stationList').innerHTML=html||'El feed no contiene estaciones reconocibles.';
+ $('systemStatus').textContent=records.length?'DMH CONECTADA':'DMH SIN DATOS';
+ $('liveDot').style.background=records.length?'#62d69a':'#f4bd62';
+ const updated=data?.actualizado?.local||data?.actualizado?.utc;
+ if(updated)$('stationStatus').textContent+=' · Feed '+updated;
 }
 async function loadStations(){
- try{const r=await fetch('https://www.meteorologia.gov.py/emas/data.json',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();renderStations(data);}catch(e){$('stationStatus').textContent='Feed no accesible desde el navegador';$('stationList').textContent='No se pudo leer el JSON DMH. Consultá el enlace oficial; no se inventan valores.';$('systemStatus').textContent='DATOS PARCIALES';}
+ try{
+  const r=await fetch('https://www.meteorologia.gov.py/emas/data.json',{cache:'no-store'});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const data=await r.json();
+  if(!data||!data.estaciones)throw Error('Estructura inesperada');
+  renderStations(data);
+ }catch(e){
+  $('stationStatus').textContent='No se pudo leer el feed DMH';
+  $('stationList').textContent='Feed DMH temporalmente inaccesible desde este navegador. No se sustituyen observaciones por datos inventados.';
+  $('systemStatus').textContent='DATOS PARCIALES';
+  $('liveDot').style.background='#f4bd62';
+ }
 }
 loadSatellite();loadStations();setInterval(loadStations,180000);setInterval(()=>loadSatellite(),600000);
 map.fitBounds(bounds,{padding:[14,14]});
