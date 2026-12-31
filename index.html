@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07111d">
+<title>RADAR PY</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{color-scheme:dark;--bg:#07111d;--panel:#101e2d;--line:#26394b;--text:#eaf2f8;--muted:#9aabba;--cyan:#35c8d8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif}
+header{height:58px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#0b1724;border-bottom:1px solid var(--line)}
+.brand{font-weight:800;letter-spacing:1.5px}.brand span{color:var(--cyan)}.status{font-size:11px;color:#f4c66a}
+main{height:calc(100dvh - 58px);display:flex;flex-direction:column}#map{flex:1;min-height:260px;background:#101b27}
+.panel{background:var(--panel);border-top:1px solid var(--line);padding:12px;max-height:42%;overflow:auto}
+h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 9px}
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+button{background:#172a3b;color:var(--text);border:1px solid #30475a;border-radius:8px;padding:10px 6px;font-weight:600;font-size:12px}
+button.active{border-color:var(--cyan);background:#123440;color:#8debf2}
+.timeline{display:flex;align-items:center;gap:8px;margin-top:12px}.timeline input{flex:1;min-width:0;accent-color:var(--cyan)}
+.note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:10px}
+#stamp{font-variant-numeric:tabular-nums;color:#f4c66a}
+@media(min-width:760px){main{flex-direction:row}.panel{width:330px;max-height:none;border-top:0;border-left:1px solid var(--line);order:2}#map{height:100%}}
+</style>
+</head>
+<body>
+<header><div class="brand">RADAR <span>PY</span></div><div class="status">PROTOTIPO · DATOS EN CONEXIÓN</div></header>
+<main><div id="map" aria-label="Mapa de Paraguay"></div>
+<section class="panel">
+<h2>CAPAS METEOROLÓGICAS</h2>
+<div class="layers">
+<button class="active" data-layer="visible">Visible</button>
+<button data-layer="infrared">Infrarrojo</button>
+<button data-layer="vapor">Vapor de agua</button>
+<button data-layer="rain">Lluvia estimada</button>
+<button data-layer="bands">Bandas</button>
+<button data-layer="lightning">Rayos</button>
+</div>
+<div class="timeline"><button id="play">▶</button><input id="frame" type="range" min="0" max="6" value="6"><button id="step">›</button></div>
+<div class="note">Imagen seleccionada: <span id="stamp">sin datos conectados</span><br>La vista todavía no muestra observaciones satelitales en vivo. No usar para alertas ni decisiones de seguridad hasta conectar y validar las fuentes, sus horarios de adquisición y su latencia.</div>
+</section></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map',{zoomControl:true}).setView([-23.4,-58.4],5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
+const paraguay=[[-19.3,-62.7],[-27.7,-62.7],[-27.7,-54.2],[-19.3,-54.2]];
+L.rectangle(paraguay,{color:'#35c8d8',weight:1.5,fill:false,dashArray:'5 5'}).addTo(map);
+const buttons=[...document.querySelectorAll('[data-layer]')];
+buttons.forEach(b=>b.addEventListener('click',()=>{buttons.forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById('stamp').textContent='fuente de '+b.textContent+' aún no conectada';}));
+const frame=document.getElementById('frame');document.getElementById('step').onclick=()=>frame.value=Math.min(6,+frame.value+1);
+let timer=null;document.getElementById('play').onclick=e=>{if(timer){clearInterval(timer);timer=null;e.target.textContent='▶';return}e.target.textContent='Ⅱ';timer=setInterval(()=>{frame.value=(+frame.value+1)%7},900)};
+</script>
+</body>
+</html>
