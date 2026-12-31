@@ -16,15 +16,16 @@ h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 9px}
 button{background:#172a3b;color:var(--text);border:1px solid #30475a;border-radius:8px;padding:10px 6px;font-weight:600;font-size:12px}
 button.active{border-color:var(--cyan);background:#123440;color:#8debf2}
 .controls{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-#play{min-width:90px}#opacity{width:100%;accent-color:var(--cyan)}
+#opacity,#timeline{width:100%;accent-color:var(--cyan)}
 .note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:9px}
 .meta{font-size:11px;color:#b6c6d4;margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.timeline-label{display:flex;justify-content:space-between;font-size:11px;color:#b6c6d4;margin-top:12px}
 @media(min-width:760px){main{display:grid;grid-template-columns:1fr 340px;grid-template-rows:1fr}#map{height:calc(100dvh - 58px);grid-row:1}.panel{overflow:auto;max-height:calc(100dvh - 58px);border-left:1px solid var(--line);border-top:0}}
 </style></head>
 <body>
 <header><div class="brand">RADAR <span>PY</span></div><div class="status" id="status">CONECTANDO IMAGEN SATELITAL…</div></header>
 <main>
-<div id="map" aria-label="Mapa de Paraguay con imagen satelital integrada"></div>
+<div id="map" aria-label="Mapa centrado en Paraguay con imagen satelital integrada"></div>
 <section class="panel">
 <h2>GOES-19 · CAPAS SATELITALES</h2>
 <div class="layers">
@@ -39,43 +40,85 @@ button.active{border-color:var(--cyan);background:#123440;color:#8debf2}
 <button id="refresh">Actualizar ahora</button>
 <button id="toggle" class="active">Ocultar capa</button>
 </div>
-<label class="note" for="opacity">Transparencia de imagen</label>
+<div class="controls"><button id="play">▶ Reproducir</button><button id="stop">■ Detener</button></div>
+<div class="timeline-label"><span>Animación de imágenes capturadas</span><span id="framecount">0 fotogramas</span></div>
+<input id="timeline" type="range" min="0" max="0" value="0" step="1">
+<div class="meta"><span id="frametime">Sin fotogramas todavía</span><span>Captura cada 10 min</span></div>
+<label class="note" for="opacity">Opacidad de imagen</label>
 <input id="opacity" type="range" min="10" max="100" value="88">
-<div class="meta"><span id="lastcheck">Última consulta: —</span><span id="age">Refresco automático: 10 min</span></div>
-<div class="note"><b>Origen:</b> producto GOES-19 sector South America Southern (ssa), servido como imagen directa e integrado como capa del mapa. La imagen regional se coloca sobre un rectángulo geográfico aproximado; todavía no está reproyectada píxel por píxel. La hora mostrada es la hora de consulta de RADAR PY, no la hora de adquisición del satélite. Si la imagen no carga o queda antigua, no debe usarse para decisiones de seguridad. No es radar Doppler ni mide precipitación en superficie.</div>
+<div class="controls"><button id="country" class="active">Límites de Paraguay: visibles</button></div>
+<div class="meta"><span id="lastcheck">Última consulta: —</span><span>Actualización automática: 10 min</span></div>
+<div class="note"><b>Polígonos:</b> contorno administrativo nacional de Paraguay. No se dibujan polígonos de tormenta, granizo ni alertas porque esta versión no recibe datos oficiales para calcularlos. <b>Animación:</b> reproduce imágenes GOES-19 que RADAR PY haya capturado desde que abriste esta página; no descarga un archivo histórico. Se necesitan al menos dos capturas y se acumulan con el refresco automático.</div>
+<div class="note"><b>Precisión:</b> el recorte GOES-19 sigue colocado sobre un rectángulo geográfico aproximado, no está reproyectado píxel por píxel. La hora indicada es la consulta del navegador, no la hora de adquisición del satélite. No es radar Doppler ni mide lluvia en superficie; no usar como sistema de alerta o para decisiones de seguridad.</div>
+<div class="note">Cartografía de límites: conjunto GeoJSON público de países (Natural Earth, vía geo-countries).</div>
 </section></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map=L.map('map',{zoomControl:true}).setView([-23.4,-58.4],5);
+const pyBounds=[[-27.7,-62.7],[-19.2,-54.2]];
+const map=L.map('map',{zoomControl:true}).fitBounds(pyBounds,{padding:[8,8]});
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
-L.rectangle([[-27.7,-62.7],[-19.3,-54.2]],{color:'#35c8d8',weight:1.5,fill:false,dashArray:'5 5'}).addTo(map);
-// Regional image bounds are approximate; the source image is not yet reprojected to map tiles.
+let countryLayer=null;
+fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
+ .then(r=>{if(!r.ok)throw new Error('GeoJSON no disponible');return r.json()})
+ .then(g=>{
+  const f=g.features.filter(x=>String(x.properties.ADMIN||x.properties.name||'').toLowerCase()==='paraguay');
+  if(f.length){countryLayer=L.geoJSON(f,{style:{color:'#35d7e8',weight:2.5,opacity:1,fillColor:'#35c8d8',fillOpacity:.035}}).addTo(map);map.fitBounds(countryLayer.getBounds(),{padding:[10,10]});}
+ }).catch(()=>{document.getElementById('country').textContent='Límites no disponibles';});
 const imageBounds=[[-55,-82],[-5,-25]];
 const base='https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/ssa/';
-let currentBand='GEOCOLOR', visible=true, overlay=null, refreshTimer=null;
-const status=document.getElementById('status'),lastcheck=document.getElementById('lastcheck');
+let currentBand='GEOCOLOR',visible=true,overlay=null,frames=[],playTimer=null,frameIndex=0;
+const status=document.getElementById('status'),lastcheck=document.getElementById('lastcheck'),timeline=document.getElementById('timeline');
 function imageUrl(band){return base+band+'/latest.jpg?cache='+Date.now()}
+function showFrame(i){
+ if(!frames.length)return;
+ frameIndex=Math.max(0,Math.min(i,frames.length-1));
+ const f=frames[frameIndex];
+ if(overlay)map.removeLayer(overlay);
+ overlay=L.imageOverlay(f.url,imageBounds,{opacity:Number(document.getElementById('opacity').value)/100,interactive:false});
+ if(visible)overlay.addTo(map);
+ timeline.value=frameIndex;
+ document.getElementById('frametime').textContent=f.time+' · fotograma '+(frameIndex+1)+'/'+frames.length;
+}
+function updateTimeline(){
+ timeline.max=Math.max(0,frames.length-1);
+ document.getElementById('framecount').textContent=frames.length+' fotograma'+(frames.length===1?'':'s');
+}
 function loadBand(band){
- currentBand=band; status.textContent='CARGANDO '+band+'…'; status.style.color='#f2c879';
- const test=new Image(); test.crossOrigin='anonymous'; test.onload=()=>{
-   if(overlay) map.removeLayer(overlay);
-   overlay=L.imageOverlay(test.src,imageBounds,{opacity:Number(document.getElementById('opacity').value)/100,interactive:false});
-   if(visible) overlay.addTo(map);
-   status.textContent='IMAGEN RECIBIDA';status.style.color='#8be0a3';
-   lastcheck.textContent='Última consulta: '+new Date().toLocaleString('es-PY');
+ currentBand=band;status.textContent='CARGANDO '+band+'…';status.style.color='#f2c879';
+ const url=imageUrl(band),test=new Image();test.crossOrigin='anonymous';
+ test.onload=()=>{
+  const time=new Date().toLocaleString('es-PY');
+  frames.push({url,time,band});if(frames.length>12)frames.shift();
+  updateTimeline();showFrame(frames.length-1);
+  status.textContent='IMAGEN RECIBIDA';status.style.color='#8be0a3';
+  lastcheck.textContent='Última consulta: '+time;
  };
  test.onerror=()=>{status.textContent='IMAGEN NO DISPONIBLE';status.style.color='#ff9b9b';lastcheck.textContent='No se pudo verificar una imagen nueva';};
- test.src=imageUrl(band);
+ test.src=url;
 }
 document.querySelectorAll('[data-band]').forEach(btn=>btn.addEventListener('click',()=>{
- document.querySelectorAll('[data-band]').forEach(x=>x.classList.remove('active'));btn.classList.add('active');loadBand(btn.dataset.band);
+ document.querySelectorAll('[data-band]').forEach(x=>x.classList.remove('active'));btn.classList.add('active');stopAnimation();frames=[];updateTimeline();loadBand(btn.dataset.band);
 }));
+function stopAnimation(){if(playTimer){clearInterval(playTimer);playTimer=null;}document.getElementById('play').textContent='▶ Reproducir';}
+document.getElementById('play').addEventListener('click',()=>{
+ if(frames.length<2){status.textContent='ESPERANDO MÁS CAPTURAS';return;}
+ stopAnimation();if(frameIndex>=frames.length-1)showFrame(0);
+ document.getElementById('play').textContent='Ⅱ Pausar';
+ playTimer=setInterval(()=>{let n=frameIndex+1;if(n>=frames.length)n=0;showFrame(n);},850);
+});
+document.getElementById('stop').addEventListener('click',()=>{stopAnimation();if(frames.length)showFrame(frames.length-1);});
+timeline.addEventListener('input',e=>{stopAnimation();showFrame(Number(e.target.value));});
 document.getElementById('refresh').addEventListener('click',()=>loadBand(currentBand));
 document.getElementById('toggle').addEventListener('click',e=>{
  visible=!visible;if(overlay){if(visible)overlay.addTo(map);else map.removeLayer(overlay)}
  e.currentTarget.textContent=visible?'Ocultar capa':'Mostrar capa';e.currentTarget.classList.toggle('active',visible);
 });
+document.getElementById('country').addEventListener('click',e=>{
+ if(!countryLayer)return;const shown=map.hasLayer(countryLayer);
+ if(shown)map.removeLayer(countryLayer);else countryLayer.addTo(map);
+ e.currentTarget.textContent=shown?'Límites de Paraguay: ocultos':'Límites de Paraguay: visibles';e.currentTarget.classList.toggle('active',!shown);
+});
 document.getElementById('opacity').addEventListener('input',e=>{if(overlay)overlay.setOpacity(Number(e.target.value)/100)});
 loadBand(currentBand);
-refreshTimer=setInterval(()=>loadBand(currentBand),600000);
+setInterval(()=>loadBand(currentBand),600000);
 </script></body></html>
