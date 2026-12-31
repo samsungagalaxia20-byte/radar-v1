@@ -8,45 +8,74 @@
 :root{color-scheme:dark;--bg:#07111d;--panel:#101e2d;--line:#26394b;--text:#eaf2f8;--muted:#9aabba;--cyan:#35c8d8}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif}
 header{height:58px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#0b1724;border-bottom:1px solid var(--line)}
-.brand{font-weight:800;letter-spacing:1.5px}.brand span{color:var(--cyan)}.status{font-size:10px;color:#8be0a3}
-main{min-height:calc(100dvh - 58px);display:flex;flex-direction:column}#map{height:34vh;min-height:210px;background:#101b27}
+.brand{font-weight:800;letter-spacing:1.5px}.brand span{color:var(--cyan)}.status{font-size:10px;color:#f2c879}
+main{min-height:calc(100dvh - 58px);display:flex;flex-direction:column}#map{height:58vh;min-height:330px;background:#101b27}
 .panel{background:var(--panel);border-top:1px solid var(--line);padding:12px;flex:1}
 h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 9px}
 .layers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 button{background:#172a3b;color:var(--text);border:1px solid #30475a;border-radius:8px;padding:10px 6px;font-weight:600;font-size:12px}
 button.active{border-color:var(--cyan);background:#123440;color:#8debf2}
-#viewer{display:block;width:100%;height:42vh;min-height:280px;border:1px solid var(--line);border-radius:8px;background:#000;margin-top:10px}
+.controls{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+#play{min-width:90px}#opacity{width:100%;accent-color:var(--cyan)}
 .note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:9px}
-a{color:#8debf2}
-@media(min-width:760px){main{display:grid;grid-template-columns:1fr 420px;grid-template-rows:1fr}#map{height:calc(100dvh - 58px);grid-row:1}.panel{overflow:auto;max-height:calc(100dvh - 58px);border-left:1px solid var(--line);border-top:0}#viewer{height:360px}}
+.meta{font-size:11px;color:#b6c6d4;margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(min-width:760px){main{display:grid;grid-template-columns:1fr 340px;grid-template-rows:1fr}#map{height:calc(100dvh - 58px);grid-row:1}.panel{overflow:auto;max-height:calc(100dvh - 58px);border-left:1px solid var(--line);border-top:0}}
 </style></head>
 <body>
-<header><div class="brand">RADAR <span>PY</span></div><div class="status">FUENTE OFICIAL CONECTADA</div></header>
+<header><div class="brand">RADAR <span>PY</span></div><div class="status" id="status">CONECTANDO IMAGEN SATELITAL…</div></header>
 <main>
-<div id="map" aria-label="Mapa de Paraguay"></div>
+<div id="map" aria-label="Mapa de Paraguay con imagen satelital integrada"></div>
 <section class="panel">
-<h2>SATÉLITE GOES-16 · PARAGUAY</h2>
+<h2>GOES-19 · CAPAS SATELITALES</h2>
 <div class="layers">
-<button class="active" data-product="band02">Visible</button>
-<button data-product="band13">Infrarrojo</button>
-<button data-product="band08">Vapor alto</button>
-<button data-product="band09">Vapor medio</button>
-<button data-product="band07">IR onda corta</button>
-<button data-product="glm">Rayos GLM</button>
+<button class="active" data-band="GEOCOLOR">Color natural</button>
+<button data-band="13">Infrarrojo 10.3 µm</button>
+<button data-band="08">Vapor alto 6.2 µm</button>
+<button data-band="09">Vapor medio 6.9 µm</button>
+<button data-band="07">IR onda corta 3.9 µm</button>
+<button data-band="02">Visible 0.64 µm</button>
 </div>
-<iframe id="viewer" title="Visualizador satelital oficial DMH Paraguay" src="https://www.meteorologia.gov.py/satelite-goes-16/visualizador.php?producto=band13&sector=paraguay" allowfullscreen loading="eager"></iframe>
-<div class="note"><b>Fuente:</b> Dirección de Meteorología e Hidrología (DINAC), estación Geonetcast. El visualizador oficial ofrece animaciones y canales GOES-16. La hora de adquisición debe verificarse en la fuente; RADAR PY todavía no calcula la antigüedad automáticamente. La capa de lluvia estimada no está conectada: no se presenta como si fuera una observación. <a href="https://www.meteorologia.gov.py/satelite-goes-16/" target="_blank" rel="noopener">Abrir fuente oficial</a>.</div>
+<div class="controls">
+<button id="refresh">Actualizar ahora</button>
+<button id="toggle" class="active">Ocultar capa</button>
+</div>
+<label class="note" for="opacity">Transparencia de imagen</label>
+<input id="opacity" type="range" min="10" max="100" value="88">
+<div class="meta"><span id="lastcheck">Última consulta: —</span><span id="age">Refresco automático: 10 min</span></div>
+<div class="note"><b>Origen:</b> producto GOES-19 sector South America Southern (ssa), servido como imagen directa e integrado como capa del mapa. La imagen regional se coloca sobre un rectángulo geográfico aproximado; todavía no está reproyectada píxel por píxel. La hora mostrada es la hora de consulta de RADAR PY, no la hora de adquisición del satélite. Si la imagen no carga o queda antigua, no debe usarse para decisiones de seguridad. No es radar Doppler ni mide precipitación en superficie.</div>
 </section></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map=L.map('map').setView([-23.4,-58.4],5);
+const map=L.map('map',{zoomControl:true}).setView([-23.4,-58.4],5);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
 L.rectangle([[-27.7,-62.7],[-19.3,-54.2]],{color:'#35c8d8',weight:1.5,fill:false,dashArray:'5 5'}).addTo(map);
-const viewer=document.getElementById('viewer'), buttons=[...document.querySelectorAll('[data-product]')];
-buttons.forEach(b=>b.addEventListener('click',()=>{
- buttons.forEach(x=>x.classList.remove('active'));b.classList.add('active');
- const p=b.dataset.product;
- if(p==='glm'){viewer.src='https://www.meteorologia.gov.py/satelite-goes-16/';return}
- viewer.src='https://www.meteorologia.gov.py/satelite-goes-16/visualizador.php?producto='+encodeURIComponent(p)+'&sector=paraguay';
+// Regional image bounds are approximate; the source image is not yet reprojected to map tiles.
+const imageBounds=[[-55,-82],[-5,-25]];
+const base='https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/ssa/';
+let currentBand='GEOCOLOR', visible=true, overlay=null, refreshTimer=null;
+const status=document.getElementById('status'),lastcheck=document.getElementById('lastcheck');
+function imageUrl(band){return base+band+'/latest.jpg?cache='+Date.now()}
+function loadBand(band){
+ currentBand=band; status.textContent='CARGANDO '+band+'…'; status.style.color='#f2c879';
+ const test=new Image(); test.crossOrigin='anonymous'; test.onload=()=>{
+   if(overlay) map.removeLayer(overlay);
+   overlay=L.imageOverlay(test.src,imageBounds,{opacity:Number(document.getElementById('opacity').value)/100,interactive:false});
+   if(visible) overlay.addTo(map);
+   status.textContent='IMAGEN RECIBIDA';status.style.color='#8be0a3';
+   lastcheck.textContent='Última consulta: '+new Date().toLocaleString('es-PY');
+ };
+ test.onerror=()=>{status.textContent='IMAGEN NO DISPONIBLE';status.style.color='#ff9b9b';lastcheck.textContent='No se pudo verificar una imagen nueva';};
+ test.src=imageUrl(band);
+}
+document.querySelectorAll('[data-band]').forEach(btn=>btn.addEventListener('click',()=>{
+ document.querySelectorAll('[data-band]').forEach(x=>x.classList.remove('active'));btn.classList.add('active');loadBand(btn.dataset.band);
 }));
+document.getElementById('refresh').addEventListener('click',()=>loadBand(currentBand));
+document.getElementById('toggle').addEventListener('click',e=>{
+ visible=!visible;if(overlay){if(visible)overlay.addTo(map);else map.removeLayer(overlay)}
+ e.currentTarget.textContent=visible?'Ocultar capa':'Mostrar capa';e.currentTarget.classList.toggle('active',visible);
+});
+document.getElementById('opacity').addEventListener('input',e=>{if(overlay)overlay.setOpacity(Number(e.target.value)/100)});
+loadBand(currentBand);
+refreshTimer=setInterval(()=>loadBand(currentBand),600000);
 </script></body></html>
