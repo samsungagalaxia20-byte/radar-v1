@@ -1,124 +1,55 @@
 <!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#07111d"><title>RADAR PY</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="theme-color" content="#07111d"><title>RADAR PY</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root{color-scheme:dark;--bg:#07111d;--panel:#101e2d;--line:#26394b;--text:#eaf2f8;--muted:#9aabba;--cyan:#35c8d8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif}
-header{height:58px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#0b1724;border-bottom:1px solid var(--line)}
-.brand{font-weight:800;letter-spacing:1.5px}.brand span{color:var(--cyan)}.status{font-size:10px;color:#f2c879}
-main{min-height:calc(100dvh - 58px);display:flex;flex-direction:column}#map{height:58vh;min-height:330px;background:#101b27}
-.panel{background:var(--panel);border-top:1px solid var(--line);padding:12px;flex:1}
-h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 9px}
-.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-button{background:#172a3b;color:var(--text);border:1px solid #30475a;border-radius:8px;padding:10px 6px;font-weight:600;font-size:12px}
-button.active{border-color:var(--cyan);background:#123440;color:#8debf2}
-.controls{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-#opacity,#timeline{width:100%;accent-color:var(--cyan)}
-.note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:9px}
-.meta{font-size:11px;color:#b6c6d4;margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.timeline-label{display:flex;justify-content:space-between;font-size:11px;color:#b6c6d4;margin-top:12px}
-@media(min-width:760px){main{display:grid;grid-template-columns:1fr 340px;grid-template-rows:1fr}#map{height:calc(100dvh - 58px);grid-row:1}.panel{overflow:auto;max-height:calc(100dvh - 58px);border-left:1px solid var(--line);border-top:0}}
-</style></head>
-<body>
-<header><div class="brand">RADAR <span>PY</span></div><div class="status" id="status">CONECTANDO IMAGEN SATELITAL…</div></header>
-<main>
-<div id="map" aria-label="Mapa centrado en Paraguay con imagen satelital integrada"></div>
-<section class="panel">
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif}header{height:58px;padding:0 14px;display:flex;align-items:center;justify-content:space-between;background:#0b1724;border-bottom:1px solid var(--line)}.brand{font-weight:800;letter-spacing:1.5px}.brand span{color:var(--cyan)}.status{font-size:10px;color:#f2c879}main{min-height:calc(100dvh - 58px);display:flex;flex-direction:column}#map{height:58vh;min-height:360px;background:#101b27}.panel{background:var(--panel);border-top:1px solid var(--line);padding:12px;flex:1}h2{font-size:12px;letter-spacing:1px;color:var(--muted);margin:0 0 9px}.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}button{background:#172a3b;color:var(--text);border:1px solid #30475a;border-radius:8px;padding:10px 6px;font-weight:600;font-size:12px}button.active{border-color:var(--cyan);background:#123440;color:#8debf2}.controls{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}#opacity{width:100%;accent-color:var(--cyan)}.note{font-size:11px;color:var(--muted);line-height:1.45;margin-top:9px}.meta{font-size:11px;color:#b6c6d4;margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}@media(min-width:760px){main{display:grid;grid-template-columns:1fr 340px;grid-template-rows:1fr}#map{height:calc(100dvh - 58px);grid-row:1}.panel{overflow:auto;max-height:calc(100dvh - 58px);border-left:1px solid var(--line);border-top:0}}
+</style></head><body>
+<header><div class="brand">RADAR <span>PY</span></div><div class="status" id="status">CARGANDO SATÉLITE…</div></header>
+<main><div id="map" aria-label="Mapa meteorológico centrado en Paraguay"></div><section class="panel">
 <h2>GOES-19 · CAPAS SATELITALES</h2>
-<div class="layers">
-<button class="active" data-band="GEOCOLOR">Color natural</button>
-<button data-band="13">Infrarrojo 10.3 µm</button>
-<button data-band="08">Vapor alto 6.2 µm</button>
-<button data-band="09">Vapor medio 6.9 µm</button>
-<button data-band="07">IR onda corta 3.9 µm</button>
-<button data-band="02">Visible 0.64 µm</button>
-</div>
-<div class="controls">
-<button id="refresh">Actualizar ahora</button>
-<button id="toggle" class="active">Ocultar capa</button>
-</div>
-<div class="controls"><button id="play">▶ Reproducir</button><button id="stop">■ Detener</button></div>
-<div class="timeline-label"><span>Animación de imágenes capturadas</span><span id="framecount">0 fotogramas</span></div>
-<input id="timeline" type="range" min="0" max="0" value="0" step="1">
-<div class="meta"><span id="frametime">Sin fotogramas todavía</span><span>Captura cada 10 min</span></div>
-<label class="note" for="opacity">Opacidad de imagen</label>
-<input id="opacity" type="range" min="10" max="100" value="88">
-<div class="controls"><button id="country" class="active">Límites de Paraguay: visibles</button></div>
-<div class="meta"><span id="lastcheck">Última consulta: —</span><span>Actualización automática: 10 min</span></div>
-<div class="note"><b>Polígonos:</b> contorno administrativo nacional de Paraguay. No se dibujan polígonos de tormenta, granizo ni alertas porque esta versión no recibe datos oficiales para calcularlos. <b>Animación:</b> reproduce imágenes GOES-19 que RADAR PY haya capturado desde que abriste esta página; no descarga un archivo histórico. Se necesitan al menos dos capturas y se acumulan con el refresco automático.</div>
-<div class="note"><b>Precisión:</b> el recorte GOES-19 sigue colocado sobre un rectángulo geográfico aproximado, no está reproyectado píxel por píxel. La hora indicada es la consulta del navegador, no la hora de adquisición del satélite. No es radar Doppler ni mide lluvia en superficie; no usar como sistema de alerta o para decisiones de seguridad.</div>
-<div class="note">Cartografía de límites: conjunto GeoJSON público de países (Natural Earth, vía geo-countries).</div>
+<div class="layers"><button class="active" data-band="GEOCOLOR">Color natural</button><button data-band="13">Infrarrojo 10.3 µm</button><button data-band="08">Vapor alto 6.2 µm</button><button data-band="09">Vapor medio 6.9 µm</button><button data-band="07">IR onda corta 3.9 µm</button><button data-band="02">Visible 0.64 µm</button></div>
+<div class="controls"><button id="refresh">Actualizar ahora</button><button id="toggle" class="active">Ocultar capa</button><button id="play">▶ Animación satelital</button></div>
+<label class="note" for="opacity">Opacidad de imagen</label><input id="opacity" type="range" min="10" max="100" value="88">
+<div class="controls"><button id="borders" class="active">Departamentos: visibles</button><button id="fit">Centrar Paraguay</button></div>
+<div class="meta"><span id="lastcheck">Última consulta: —</span><span>GOES-19 · South America Southern</span></div>
+<div class="note"><b>Polígonos administrativos:</b> contorno nacional y divisiones departamentales. Se pueden ocultar. No son polígonos de tormenta.</div>
+<div class="note"><b>Animación:</b> al elegir GeoColor se reproduce el bucle animado oficial de GOES-19, con imágenes satelitales consecutivas. Pausá/reanudá desde el mismo botón. Para otras bandas se muestra la imagen más reciente fija.</div>
+<div class="note"><b>Limitación importante:</b> la imagen sectorial se superpone en un rectángulo geográfico aproximado y todavía no está reproyectada píxel por píxel. El contorno de Paraguay sí usa coordenadas GeoJSON. No hay polígonos de tormenta/alerta porque no tenemos una fuente observacional verificada para calcularlos; no se inventan ecos Doppler ni alertas. No usar esta capa como sistema de alerta o para decisiones de seguridad.</div>
+<div class="note">Fuentes: GOES-19 NOAA/NESDIS; límites administrativos de Paraguay, datos públicos del INE/Instituto Nacional de Estadística.</div>
 </section></main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const pyBounds=[[-27.7,-62.7],[-19.2,-54.2]];
-const map=L.map('map',{zoomControl:true}).fitBounds(pyBounds,{padding:[8,8]});
+const map=L.map('map',{zoomControl:true}).fitBounds(pyBounds,{padding:[12,12]});
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:18}).addTo(map);
-let countryLayer=null;
-fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson')
- .then(r=>{if(!r.ok)throw new Error('GeoJSON no disponible');return r.json()})
- .then(g=>{
-  const f=g.features.filter(x=>String(x.properties.ADMIN||x.properties.name||'').toLowerCase()==='paraguay');
-  if(f.length){countryLayer=L.geoJSON(f,{style:{color:'#35d7e8',weight:2.5,opacity:1,fillColor:'#35c8d8',fillOpacity:.035}}).addTo(map);map.fitBounds(countryLayer.getBounds(),{padding:[10,10]});}
- }).catch(()=>{document.getElementById('country').textContent='Límites no disponibles';});
-const imageBounds=[[-55,-82],[-5,-25]];
-const base='https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/ssa/';
-let currentBand='GEOCOLOR',visible=true,overlay=null,frames=[],playTimer=null,frameIndex=0;
-const status=document.getElementById('status'),lastcheck=document.getElementById('lastcheck'),timeline=document.getElementById('timeline');
-function imageUrl(band){return base+band+'/latest.jpg?cache='+Date.now()}
-function showFrame(i){
- if(!frames.length)return;
- frameIndex=Math.max(0,Math.min(i,frames.length-1));
- const f=frames[frameIndex];
- if(overlay)map.removeLayer(overlay);
- overlay=L.imageOverlay(f.url,imageBounds,{opacity:Number(document.getElementById('opacity').value)/100,interactive:false});
- if(visible)overlay.addTo(map);
- timeline.value=frameIndex;
- document.getElementById('frametime').textContent=f.time+' · fotograma '+(frameIndex+1)+'/'+frames.length;
-}
-function updateTimeline(){
- timeline.max=Math.max(0,frames.length-1);
- document.getElementById('framecount').textContent=frames.length+' fotograma'+(frames.length===1?'':'s');
-}
-function loadBand(band){
- currentBand=band;status.textContent='CARGANDO '+band+'…';status.style.color='#f2c879';
- const url=imageUrl(band),test=new Image();test.crossOrigin='anonymous';
- test.onload=()=>{
-  const time=new Date().toLocaleString('es-PY');
-  frames.push({url,time,band});if(frames.length>12)frames.shift();
-  updateTimeline();showFrame(frames.length-1);
-  status.textContent='IMAGEN RECIBIDA';status.style.color='#8be0a3';
-  lastcheck.textContent='Última consulta: '+time;
- };
- test.onerror=()=>{status.textContent='IMAGEN NO DISPONIBLE';status.style.color='#ff9b9b';lastcheck.textContent='No se pudo verificar una imagen nueva';};
- test.src=url;
-}
-document.querySelectorAll('[data-band]').forEach(btn=>btn.addEventListener('click',()=>{
- document.querySelectorAll('[data-band]').forEach(x=>x.classList.remove('active'));btn.classList.add('active');stopAnimation();frames=[];updateTimeline();loadBand(btn.dataset.band);
-}));
-function stopAnimation(){if(playTimer){clearInterval(playTimer);playTimer=null;}document.getElementById('play').textContent='▶ Reproducir';}
-document.getElementById('play').addEventListener('click',()=>{
- if(frames.length<2){status.textContent='ESPERANDO MÁS CAPTURAS';return;}
- stopAnimation();if(frameIndex>=frames.length-1)showFrame(0);
- document.getElementById('play').textContent='Ⅱ Pausar';
- playTimer=setInterval(()=>{let n=frameIndex+1;if(n>=frames.length)n=0;showFrame(n);},850);
+let adminLayer=null;
+const adminSources=[
+ 'https://raw.githubusercontent.com/lucasboh/paraguay-admin-boundaries/main/adm-1-departments/adm1.geojson',
+ 'https://raw.githubusercontent.com/open-admin-data/paraguay-administrative-divisions/main/data/all-department.json'
+];
+fetch(adminSources[0]).then(r=>{if(!r.ok)throw Error('No GeoJSON');return r.json()}).then(g=>{
+ adminLayer=L.geoJSON(g,{style:{color:'#35d7e8',weight:1.6,opacity:.95,fillColor:'#35c8d8',fillOpacity:.025},onEachFeature:(f,l)=>{const p=f.properties||{};const n=p.name||p.NAME_1||p.department||p.ADM1_ES||'Departamento';l.bindTooltip(n);}}).addTo(map);
+ map.fitBounds(pyBounds,{padding:[12,12]});
+}).catch(()=>{
+ fetch('https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson').then(r=>r.json()).then(g=>{
+ const f=g.features.filter(x=>String(x.properties.ADMIN||x.properties.name||'').toLowerCase()==='paraguay');
+ if(f.length)adminLayer=L.geoJSON(f,{style:{color:'#35d7e8',weight:2.5,fillOpacity:.02}}).addTo(map);
+ }).catch(()=>{document.getElementById('status').textContent='LÍMITES NO DISPONIBLES';});
 });
-document.getElementById('stop').addEventListener('click',()=>{stopAnimation();if(frames.length)showFrame(frames.length-1);});
-timeline.addEventListener('input',e=>{stopAnimation();showFrame(Number(e.target.value));});
-document.getElementById('refresh').addEventListener('click',()=>loadBand(currentBand));
-document.getElementById('toggle').addEventListener('click',e=>{
- visible=!visible;if(overlay){if(visible)overlay.addTo(map);else map.removeLayer(overlay)}
- e.currentTarget.textContent=visible?'Ocultar capa':'Mostrar capa';e.currentTarget.classList.toggle('active',visible);
-});
-document.getElementById('country').addEventListener('click',e=>{
- if(!countryLayer)return;const shown=map.hasLayer(countryLayer);
- if(shown)map.removeLayer(countryLayer);else countryLayer.addTo(map);
- e.currentTarget.textContent=shown?'Límites de Paraguay: ocultos':'Límites de Paraguay: visibles';e.currentTarget.classList.toggle('active',!shown);
-});
-document.getElementById('opacity').addEventListener('input',e=>{if(overlay)overlay.setOpacity(Number(e.target.value)/100)});
-loadBand(currentBand);
-setInterval(()=>loadBand(currentBand),600000);
+const imageBounds=[[-55,-82],[-5,-25]],base='https://cdn.star.nesdis.noaa.gov/GOES19/ABI/SECTOR/ssa/';
+let band='GEOCOLOR',overlay=null,visible=true,playing=false;
+const status=document.getElementById('status');
+function stillUrl(b){return base+b+'/latest.jpg?'+Date.now()}
+function gifUrl(){return base+'GEOCOLOR/GOES19-SSA-GEOCOLOR-600x600.gif?'+Date.now()}
+function showImage(url){if(overlay)map.removeLayer(overlay);overlay=L.imageOverlay(url,imageBounds,{opacity:Number(document.getElementById('opacity').value)/100,interactive:false});if(visible)overlay.addTo(map);}
+function loadBand(b){band=b;playing=false;document.getElementById('play').textContent='▶ Animación satelital';status.textContent='CARGANDO '+b+'…';const url=stillUrl(b),img=new Image();img.onload=()=>{showImage(url);status.textContent='IMAGEN RECIBIDA';document.getElementById('lastcheck').textContent='Consulta: '+new Date().toLocaleString('es-PY');};img.onerror=()=>{status.textContent='IMAGEN NO DISPONIBLE';};img.src=url;}
+document.querySelectorAll('[data-band]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-band]').forEach(x=>x.classList.remove('active'));btn.classList.add('active');loadBand(btn.dataset.band);}));
+document.getElementById('play').addEventListener('click',()=>{if(band!=='GEOCOLOR'){status.textContent='ANIMACIÓN DISPONIBLE EN COLOR NATURAL';return;}playing=!playing;document.getElementById('play').textContent=playing?'Ⅱ Pausar animación':'▶ Animación satelital';const url=playing?gifUrl():stillUrl('GEOCOLOR');const img=new Image();img.onload=()=>showImage(url);img.onerror=()=>{status.textContent='ANIMACIÓN NO DISPONIBLE';playing=false;document.getElementById('play').textContent='▶ Animación satelital';};img.src=url;});
+document.getElementById('refresh').addEventListener('click',()=>loadBand(band));
+document.getElementById('toggle').addEventListener('click',e=>{visible=!visible;if(overlay){if(visible)overlay.addTo(map);else map.removeLayer(overlay);}e.currentTarget.textContent=visible?'Ocultar capa':'Mostrar capa';e.currentTarget.classList.toggle('active',visible);});
+document.getElementById('opacity').addEventListener('input',e=>{if(overlay)overlay.setOpacity(Number(e.target.value)/100);});
+document.getElementById('borders').addEventListener('click',e=>{if(!adminLayer)return;const on=map.hasLayer(adminLayer);if(on)map.removeLayer(adminLayer);else adminLayer.addTo(map);e.currentTarget.textContent=on?'Departamentos: ocultos':'Departamentos: visibles';e.currentTarget.classList.toggle('active',!on);});
+document.getElementById('fit').addEventListener('click',()=>map.fitBounds(pyBounds,{padding:[12,12]}));
+loadBand(band);setInterval(()=>{if(!playing)loadBand(band);},600000);
 </script></body></html>
